@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field
 from PIL import Image
 
 # 1. Initialize the Gemini client (it automatically detects your GEMINI_API_KEY env variable)
-client = genai.Client(api_key='AIzaSyCoi7wE_5hMS9xz7-12NhaqBCMiuaMCBes')
+client = genai.Client(api_key='')
 
 
 # 2. Define how we want the grading data structured
@@ -30,66 +30,11 @@ IMAGE_FOLDER = "./test_scans"  # Create a folder with this name and drop your ph
 CSV_OUTPUT_FILE = "final_grades.csv"
 
 ANSWER_KEY = """
-Q1: Match the words(1-5) to their definitions(a-e): the correct order of the answers is : 1. d, 2. a, 3. b, 4. c, 5. e;
-Q2: Vocabulary gap fill:  
-    1. sell like hot cakes 
-    2. turn up 
-    3. keen 
-    4. formed 
-    5. cut out
-Q3: Multiple choice: 
-    1. are manufactured
-    2. will
-    3. starts
-    4. formed
-    5. cutout
-Q4: Word Formation:
-    1. producer
-    2. creative
-    3. mysteriously
-    4. dramatic
-    5. imaginative
-Q5: Passive Voice Transformation : (the MOST important part here is for the verb to be in the right sentence!)
-    1. The didgeridoo must be kept in its case.
-    2. The surveillance camera is being fixed by the technician.
-    3. Any discrimination should be reported.
-    4. The test results will be given out tomorrow.
-Q6: Reported Speech :
-    1. Maria said that she loved listening to the bouzouki.
-    2. The citizens said that they would vote in the elections.
-    3. He asked me if/whether i had downloaded the file.
-    4. The teacher told them not to act out the scene there.
-Q7: Conditionals : 
-    1. were / was
-    2. arrive
-    3. had not sold out / hadn't sold out
-    4. heat
-Q8: Phrasal Verbs :
-    1. get it down / get down
-    2. turn out
-    3. sell out
-    4. take to
-Q9: Sentence Transformation :
-    1. if i had seen
-    2. was stolen
-    3. could buy
+    fill this with the correct answers for the test
 """
 
 RUBRIC = """
-Q1 : is worth 5 points
-Q2 : is worth 5 points
-Q3 : is worth 5 points
-Q4 : is worth 5 points
-Q5 : is worth 4 points
-Q6 : is worth 4 points
-Q7 : is worth 4 points
-Q8 : is worth 4 points
-Q9 : is worth 3 points
-
-Note : 
-1. Be flexible and grade like an empathetic linguist. If the answer key says "heat", but the student wrote "can heat", and it fits the blank seamlessly without breaking the English tense or clause structure, mark it as CORRECT and award full points.
-2. Only mark an answer wrong if it introduces a genuine grammatical error, breaks semantic logic, or fails a strict spelling constraint explicitly noted in the answer key.
-3. For the `correction_note` field in the schema, you MUST prefix the text with a literal newline token (\n) so it displays on the next line down in the output sheet.
+    tell the chosen LLM exactly how to behave while grading the exams
 """
 
 
@@ -115,7 +60,7 @@ def grade_single_image(image_path: str) -> StudentGrade:
 
     try:
         response = client.models.generate_content(
-            model='gemini-2.5-flash',  # Best model for parsing handwriting and grammar nuances
+            model='gemini-2.5-flash',
             contents=[img, prompt],
             config=types.GenerateContentConfig(
                 response_mime_type="application/json",
