@@ -14,6 +14,7 @@ client = genai.Client(api_key=GEMINI_API_KEY)
 # 2. Define how we want the grading data structured
 class DetailedMistake(BaseModel):
     question_number: int = Field(description="The number of the question.")
+    subquestion_number : int = Field(description="The number of the subquestion.")
     expected_answer: str = Field(description="The exact word or structure from the answer key.")
     student_got: str = Field(description="What the student actually wrote on the paper.")
     correction_note: str = Field(description="Explanation of the error. Must begin with a newline character.")
@@ -28,23 +29,18 @@ class StudentGrade(BaseModel):
     )
 
 # 3. Setup your configurations
-IMAGE_FOLDER = "./test_scans"  # Create a folder with this name and drop your photos inside
-CSV_OUTPUT_FILE = "final_grades.csv"
+IMAGE_FOLDER = "./test_scans"  # ADD SUBFOLDERS
+CSV_OUTPUT_FILE = "outputs/final_grades_1.csv"
 
 ANSWER_KEY = GLOBAL_ANSWER_KEY
 RUBRIC = GLOBAL_RUBRIC
 
+# model = 'gemini-2.5-flash'
+model = 'gemma-4-31b-it'
 
+temp = 0.15
 
-def grade_single_image(image_path: str) -> StudentGrade:
-    """Opens a local image and sends it to Gemini Pro for grading."""
-    try:
-        img = Image.open(image_path)
-    except Exception as e:
-        print(f"Skipping {image_path}: Could not open image file. Error: {e}")
-        return None
-
-    prompt = f"""
+prompt = f"""
     You are an AI teaching assistant grading a handwritten English exam page.
 
     Answer Key:
@@ -54,22 +50,92 @@ def grade_single_image(image_path: str) -> StudentGrade:
     {RUBRIC}
 
     Task: Read the handwriting, determine the student's name from the top of the page, grade the answers strictly according to the rubric, and return the data matching the JSON schema.
-    """
+"""
+
+
+# uses glob operator to send all images,
+# so if you have just one image in a subfolder
+# it can just send that single image
+def grade_images(images_folder_path: str) -> list[StudentGrade]:
+    imgs = []
+    for image_path in os.listdir(images_folder_path):
+        full_path = os.path.join(images_folder_path, image_path)
+        img = Image.open(full_path)
+        imgs.append(img)
 
     try:
         response = client.models.generate_content(
-            model='gemini-2.5-flash',  # Best model for parsing handwriting and grammar nuances
-            contents=[img, prompt],
+            model=model,
+            contents=[*imgs, prompt],
             config=types.GenerateContentConfig(
                 response_mime_type="application/json",
                 response_schema=StudentGrade,
-                temperature=0.15  # Low temperature keeps grading strict and consistent
+                temperature=temp,  # Low temperature keeps grading strict and consistent
             ),
         )
         return response.parsed
     except Exception as e:
-        print(f"API Error processing {image_path}: {e}")
+        print(f"API Error processing images in: {images_folder_path}: {e}")
         return None
+
+
+def write_to_csv(result, folder_name):
+    file_exists = os.path.isfile(CSV_OUTPUT_FILE)
+    with open(CSV_OUTPUT_FILE, mode='a', newline='', encoding='utf-8') as csv_file:
+        writer = csv.writer(csv_file)
+        if not file_exists:
+            writer.writerow(["Folder Name", "Student Name", "Score", "Max Score", "Model", "Notes"])
+
+        if result:
+            # Case A: Student got a perfect score (No mistakes list)
+            if not result.list_of_mistakes:
+                writer.writerow([
+                    folder_name,
+                    result.student_name,
+                    result.total_score,
+                    result.max_score,
+                    model,
+                    "Perfect submission! No mistakes found."
+                ])
+
+            # Case B: Student has mistakes. Loop through and write each one.
+            else:
+                formatted_error_lines = []
+                for error in result.list_of_mistakes:
+                    # Formats the mistake metrics into a readable block
+                    formatted_error_lines.append(
+                        f"Q{error.question_number}.{error.subquestion_number} Error: "
+                        f"Expected '{error.expected_answer}', but got '{error.student_got}'."
+                        f"\n{error.correction_note}"  # This applies the newline shift down
+                    )
+
+                writer.writerow([
+                    folder_name,
+                    result.student_name,
+                    result.total_score,
+                    result.max_score,
+                    model,
+                    *formatted_error_lines
+                ])
+
+def grade_subfolders():
+        print("Grading Pairs of images from all folders...")
+
+        folder_path = IMAGE_FOLDER
+        folder_name = os.path.basename(folder_path)
+
+        print(f"\nProcessing folder: {folder_name}")
+
+        # Assume main folder contains subfolders for both images of each students test
+        for subfolder in os.listdir(folder_path):
+            # Hit the API
+            subfolder_path = os.path.join(folder_path, subfolder)
+
+            result = grade_images(subfolder_path)
+
+            write_to_csv(result, subfolder)
+
+            print(f"Successfully graded: {result.student_name} -> {result.total_score}/{result.max_score}")
 
 
 # --- Main Automation Loop ---
@@ -78,55 +144,9 @@ if __name__ == "__main__":
         print(f"Error: Please create a folder named '{IMAGE_FOLDER}' and put your test images inside.")
         exit()
 
-    # Prepare CSV file and write headers if it doesn't exist yet
-    file_exists = os.path.isfile(CSV_OUTPUT_FILE)
-    with open(CSV_OUTPUT_FILE, mode='a', newline='', encoding='utf-8') as csv_file:
-        writer = csv.writer(csv_file)
-        if not file_exists:
-            writer.writerow(["File Name", "Student Name", "Score", "Max Score", "Notes"])
-
-        # Iterate through every file in your folder
-        print("Starting local loop grading pipeline...")
-        for filename in os.listdir(IMAGE_FOLDER):
-            if filename.lower().endswith(('.png', '.jpg', '.jpeg')):
-                full_path = os.path.join(IMAGE_FOLDER, filename)
-                print(f"\nProcessing local file: {filename}")
-
-                # Hit the API
-                result = grade_single_image(full_path)
-
-                if result:
-                    # Case A: Student got a perfect score (No mistakes list)
-                    if not result.list_of_mistakes:
-                        writer.writerow([
-                            filename,
-                            result.student_name,
-                            result.total_score,
-                            result.max_score,
-                            "Perfect submission! No mistakes found."
-                        ])
-
-                    # Case B: Student has mistakes. Loop through and write each one.
-                    else:
-                        formatted_error_lines = []
-                        for error in result.list_of_mistakes:
-                            # Formats the mistake metrics into a readable block
-                            formatted_error_lines.append(
-                                f"Q{error.question_number} Error: "
-                                f"Expected '{error.expected_answer}', but got '{error.student_got}'."
-                                f"{error.correction_note}"  # This applies the newline shift down
-                            )
-
-                        writer.writerow([
-                            filename,
-                            result.student_name,
-                            result.total_score,
-                            result.max_score,
-                            *formatted_error_lines
-                        ])
-                    # Flush the buffer to ensure it saves to disk immediately
-                    csv_file.flush()
-
-                    print(f"Successfully graded: {result.student_name} -> {result.total_score}/{result.max_score}")
+    # Assumes each test image pair is stored in a subfolder in the main folder
+    # Also I think it helps the model if they are named
+    # "front" and "back" appropriately
+    grade_subfolders()
 
     print(f"\nPipeline finished! All grades saved to '{CSV_OUTPUT_FILE}'")
