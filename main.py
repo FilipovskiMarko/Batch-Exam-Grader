@@ -5,10 +5,10 @@ from google.genai import types
 from pydantic import BaseModel, Field
 from PIL import Image
 
-from env import *
+import env
 
 # 1. Initialize the Gemini client (it automatically detects your GEMINI_API_KEY env variable)
-client = genai.Client(api_key=GEMINI_API_KEY)
+client = genai.Client(api_key=env.GEMINI_API_KEY)
 
 
 # 2. Define how we want the grading data structured
@@ -29,11 +29,11 @@ class StudentGrade(BaseModel):
     )
 
 # 3. Setup your configurations
-IMAGE_FOLDER = "./test_scans"  # ADD SUBFOLDERS
+IMAGE_FOLDER = "./inputs/"  # ADD SUBFOLDERS
 CSV_OUTPUT_FILE = "outputs/final_grades_1.csv"
 
-ANSWER_KEY = GLOBAL_ANSWER_KEY
-RUBRIC = GLOBAL_RUBRIC
+ANSWER_KEY = env.GLOBAL_ANSWER_KEY
+RUBRIC = env.GLOBAL_RUBRIC
 
 # model = 'gemini-2.5-flash'
 model = 'gemma-4-31b-it'
