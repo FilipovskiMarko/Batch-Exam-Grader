@@ -1,0 +1,10 @@
+env.py
+outputs/final_grades.csv
+__pycache__/
+old/
+inputs/
+.*
+outputs/
+
+# re add gitignore
+!.gitignore
