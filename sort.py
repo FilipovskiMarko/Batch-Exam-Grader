@@ -4,8 +4,12 @@ from PIL.ExifTags import TAGS
 import shutil
 from pathlib import Path
 
-scandir = "./test_scans/"
-outputdir = "./inputs/"
+workdir = Path(__file__).parent
+
+
+
+scandir = Path(workdir /"test_scans")
+outputdir = Path(workdir / "inputs")
 directory_name = "Student_"
 time_id = 306 # id TAG for DateTime Exif datapoint
 
@@ -31,6 +35,8 @@ def check_errors(date_data):
 def sort_to_input_dir():
     all_files = []
     date_data = [set(), set(), set()] # year, month, day
+
+
     # find all scans in test scans folder
     for filename in os.listdir(scandir):
         img_pth = Path(scandir) / filename
@@ -92,6 +98,7 @@ def sort_to_input_dir():
 
 
 if __name__ == "__main__":
+
     sort_to_input_dir()
 
 

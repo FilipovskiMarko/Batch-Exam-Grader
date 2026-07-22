@@ -5,7 +5,7 @@ from google.genai import types
 from pydantic import BaseModel, Field
 from PIL import Image
 
-import env
+import TMP.Automated_Exam_Grader.env as env
 
 # 1. Initialize the Gemini client (it automatically detects your GEMINI_API_KEY env variable)
 client = genai.Client(api_key=env.GEMINI_API_KEY)
