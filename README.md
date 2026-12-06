@@ -1,9 +1,3 @@
-Automated\_Exam\_Grader
+# Automated Exam Grader
 
-Program which when ran through powershell with the following command : 
-py main.py
-
-It return a fully - automated result of the provided Exams in the test\_scans folder.
-
-For the grading in this case it's used : gemini 2.5 flash
-
+Scans the specified folder for images of english tests, and, with a given RUBRIC (answer sheet), grades each and every one of the questions of the test, criticizing wrong answers, summing points for each student and storing all the specified data cleanly into an CSV file.
