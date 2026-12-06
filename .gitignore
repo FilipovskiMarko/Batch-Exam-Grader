@@ -5,6 +5,7 @@ old/
 inputs/
 .*
 outputs/
+local.py
 
 # re add gitignore
 !.gitignore
